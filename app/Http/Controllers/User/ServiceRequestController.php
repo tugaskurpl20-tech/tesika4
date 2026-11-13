@@ -224,11 +224,11 @@ class ServiceRequestController extends Controller
             $workerSkills = array_map('strtolower', array_map('trim', explode(',', $worker->skills ?? '')));
             $hasServiceSkill = in_array(strtolower($service->nama), $workerSkills, true);
             $hasActiveJob = DB::table('request')
-                ->where('id_worker', $worker->id ?? 0)
+                ->where('id_worker', $worker->id)
                 ->whereIn('status', ['dikonfirmasi', 'dikerjakan'])
                 ->exists();
 
-            if (!$worker || $worker->status !== 'aktif' || ($worker->status_ketersediaan ?? 'siap') !== 'siap' || $hasActiveJob || !$hasServiceSkill) {
+            if ($worker->status !== 'aktif' || ($worker->status_ketersediaan ?? 'siap') !== 'siap' || $hasActiveJob || !$hasServiceSkill) {
                 return back()->withInput()->with('error', 'Tukang pilihan tidak tersedia atau tidak sesuai dengan layanan. Silakan pilih tukang lain.');
             }
             $estimateWorker = $worker;
@@ -252,31 +252,34 @@ class ServiceRequestController extends Controller
                 ->get();
 
             $workerCandidates = [];
-            foreach ($availableWorkers as $worker) {
-                $workerSkills = array_map('strtolower', array_map('trim', explode(',', $worker->skills ?? '')));
+            foreach ($availableWorkers as $candidate) {
+                $workerSkills = array_map('strtolower', array_map('trim', explode(',', $candidate->skills ?? '')));
                 if (!in_array(strtolower($service->nama), $workerSkills, true)) {
                     continue;
                 }
 
                 $hasActiveJob = DB::table('request')
-                    ->where('id_worker', $worker->id)
+                    ->where('id_worker', $candidate->id)
                     ->whereIn('status', ['dikonfirmasi', 'dikerjakan'])
                     ->exists();
                 if (!$hasActiveJob) {
-                    $workerCandidates[] = $worker;
+                    $workerCandidates[] = $candidate;
                 }
             }
-            usort($workerCandidates, function ($left, $right) use ($service, $pricingService) {
-                $leftRating = $left->review_count > 0 ? (float) $left->review_average : (float) ($left->rating ?? 5);
-                $rightRating = $right->review_count > 0 ? (float) $right->review_average : (float) ($right->rating ?? 5);
-                $serviceRate = (float) $service->harga_min;
-                $leftRate = $pricingService->adjustWorkerRate($serviceRate, $leftRating, (int) ($left->pengalaman ?? 0));
-                $rightRate = $pricingService->adjustWorkerRate($serviceRate, $rightRating, (int) ($right->pengalaman ?? 0));
-                $leftPrice = $leftRate['harga_layanan'];
-                $rightPrice = $rightRate['harga_layanan'];
 
-                return $leftPrice <=> $rightPrice;
-            });
+            // Urutkan dari biaya tukang termurah; tiap tukang memakai tarifnya sendiri.
+            $hitungBiaya = function ($w) use ($service, $pricingService) {
+                $rating = $w->review_count > 0 ? (float) $w->review_average : (float) ($w->rating ?? 5);
+                $estimate = $pricingService->workerFeeEstimate(
+                    (float) $service->harga_min,
+                    $rating,
+                    (int) ($w->pengalaman ?? 0),
+                    (float) ($w->tarif ?? 0)
+                );
+                return $estimate['harga_layanan'];
+            };
+            usort($workerCandidates, fn ($left, $right) => $hitungBiaya($left) <=> $hitungBiaya($right));
+
             $estimateWorker = $workerCandidates[0] ?? null;
             $estimateWorkerRating = $estimateWorker
                 ? ($estimateWorker->review_count > 0 ? (float) $estimateWorker->review_average : (float) ($estimateWorker->rating ?? 5))
@@ -299,13 +302,16 @@ class ServiceRequestController extends Controller
             return back()->withInput()->with('error', 'Rute jalan tidak dapat dihitung saat ini. Permintaan belum disimpan. Silakan coba kembali.');
         }
 
+        // Biaya tukang = (skor rating + skor pengalaman) x tarif jasa dasar tukang
         $hargaDasar = (float) $service->harga_min;
-        $workerRate = $pricingService->adjustWorkerRate(
+        $workerRate = $pricingService->workerFeeEstimate(
             $hargaDasar,
             $estimateWorker ? $estimateWorkerRating : null,
-            (int) ($estimateWorker->pengalaman ?? 0)
+            (int) ($estimateWorker->pengalaman ?? 0),
+            $estimateWorker ? (float) ($estimateWorker->tarif ?? 0) : null
         );
         $hargaAwal = $workerRate['harga_layanan'];
+
         $pricing = $pricingService->calculate(
             hargaMin: $hargaAwal,
             hargaMax: $hargaAwal,

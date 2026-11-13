@@ -283,6 +283,8 @@
                                                data-available="{{ $worker->display_availability === 'Siap Bekerja' ? '1' : '0' }}" 
                                                data-rating="{{ $worker->display_rating }}"
                                                data-experience="{{ $worker->pengalaman ?? 0 }}"
+                                                                                             
+                                               data-tarif = "{{ $worker -> tarif ?? ''}}"
                                                data-worker-name="{{ $worker->name }}"
                                                onclick="const r = this.querySelector('input[type=radio]'); if(!r.disabled){ r.checked = true; selectWorker(r); }">
                                         @if($worker->foto)
@@ -453,7 +455,7 @@
                                     <span>Estimasi total</span>
                                     <strong id="priceTotal">-</strong>
                                 </div>
-                                <p class="price-breakdown-note">Tarif tukang dihitung dari rating dan pengalaman: (rating × 0,25 + tahun pengalaman × 0,25) × tarif dasar. Material/suku cadang belum termasuk; harga final dikonfirmasi admin setelah pemeriksaan.</p>
+                                <p class="price-breakdown-note">Tarif tukang dihitung dari rating dan pengalaman: (rating × 0,25 + tahun pengalaman × 0,25) × tarif jasa dasar tukang. Material/suku cadang belum termasuk; harga final dikonfirmasi admin setelah pemeriksaan.</p>
                             </div>
 
                             <div class="form-group" style="margin-top: 16px;">
@@ -668,60 +670,67 @@
     }
 
     function calculateWorkerEstimate(workerCard, serviceBasePrice) {
-        const workerBaseRate = serviceBasePrice;
-        if (!(workerBaseRate > 0)) return null;
+    if (!(serviceBasePrice > 0)) return null;
 
-        const rating = workerCard?.dataset?.rating === ''
-            ? null
-            : Math.min(5, Math.max(0, Number(workerCard?.dataset?.rating || 0)));
-        const experience = Math.max(0, Number(workerCard?.dataset?.experience || 0));
-        const ratingFee = rating === null ? 0 : Math.round(workerBaseRate * rating * 0.25);
-        const experienceFee = Math.round(workerBaseRate * experience * 0.25);
-        const adjustedRate = rating === null
-            ? Math.round(workerBaseRate)
-            : ratingFee + experienceFee;
+    // Tarif jasa dasar tukang (data-tarif). Jika kosong, jatuh ke tarif layanan.
+    const tarifTukang = Number(workerCard?.dataset?.tarif || 0);
+    const workerBaseRate = tarifTukang > 0 ? tarifTukang : serviceBasePrice;
 
-        const urgency = document.querySelector('input[name="urgensi"]:checked')?.value || 'rendah';
-        const damage = document.querySelector('input[name="tingkat_kerusakan"]:checked')?.value || 'ringan';
-        const urgencyFactor = Number(pricingRules[`faktor_urgensi_${urgency}`] || (urgency === 'tinggi' ? 1.40 : (urgency === 'sedang' ? 1.20 : 1.00)));
-        const damageFactor = Number(pricingRules[`faktor_kerusakan_${damage}`] || (damage === 'berat' ? 1.10 : (damage === 'sedang' ? 1.05 : 1.00)));
+    const rating = workerCard?.dataset?.rating === ''
+        ? null
+        : Math.min(5, Math.max(0, Number(workerCard?.dataset?.rating || 0)));
+    const experience = Math.max(0, Number(workerCard?.dataset?.experience || 0));
+    const experienceScore = rating === null ? 0 : Math.max(0.25, experience * 0.25);
 
-        const urgencyFee = Math.round(workerBaseRate * (urgencyFactor - 1));
-        const damageFee = Math.round(workerBaseRate * (damageFactor - 1));
-        const laborTotal = adjustedRate + urgencyFee + damageFee;
+    const ratingFee = rating === null ? 0 : Math.round(workerBaseRate * rating * 0.25);
+    const experienceFee = Math.round(workerBaseRate * experienceScore);
+    const adjustedRate = rating === null
+        ? Math.round(serviceBasePrice)
+        : ratingFee + experienceFee;
 
-        const distance = typeof window.currentRouteDistanceKm === 'number' && !window.currentRouteUnavailable
-            ? window.currentRouteDistanceKm
-            : null;
-        const jarakGratisKm = Number(pricingRules.jarak_gratis_km || 5);
-        const tarifPerKm = Number(pricingRules.tarif_per_km || 2500);
-        const transportFee = distance !== null && distance > jarakGratisKm
-            ? Math.round((distance - jarakGratisKm) * tarifPerKm)
-            : (distance === null ? null : 0);
+    const urgency = document.querySelector('input[name="urgensi"]:checked')?.value || 'rendah';
+    const damage = document.querySelector('input[name="tingkat_kerusakan"]:checked')?.value || 'ringan';
+    const urgencyFactor = Number(pricingRules[`faktor_urgensi_${urgency}`] || (urgency === 'tinggi' ? 1.40 : (urgency === 'sedang' ? 1.20 : 1.00)));
+    const damageFactor = Number(pricingRules[`faktor_kerusakan_${damage}`] || (damage === 'berat' ? 1.10 : (damage === 'sedang' ? 1.05 : 1.00)));
 
-        return {
-            baseRate: Math.round(workerBaseRate),
-            rating: rating,
-            ratingScore: rating === null ? null : rating * 0.25,
-            experience: experience,
-            ratingFee: ratingFee,
-            experienceFee: experienceFee,
-            experienceScore: experience * 0.25,
-            adjustedRate: adjustedRate,
-            workerScore: rating === null ? null : (rating * 0.25) + (experience * 0.25),
-            urgency: urgency,
-            urgencyFactor: urgencyFactor,
-            urgencyFee: urgencyFee,
-            damage: damage,
-            damageFactor: damageFactor,
-            damageFee: damageFee,
-            laborTotal: laborTotal,
-            distance: distance,
-            jarakGratisKm: jarakGratisKm,
-            transportFee: transportFee,
-            total: transportFee === null ? null : laborTotal + transportFee
-        };
-    }
+    // Urgensi & kerusakan dihitung dari tarif layanan
+    const urgencyFee = Math.round(serviceBasePrice * (urgencyFactor - 1));
+    const damageFee = Math.round(serviceBasePrice * (damageFactor - 1));
+    const laborTotal = adjustedRate + urgencyFee + damageFee;
+
+    const distance = typeof window.currentRouteDistanceKm === 'number' && !window.currentRouteUnavailable
+        ? window.currentRouteDistanceKm
+        : null;
+    const jarakGratisKm = Number(pricingRules.jarak_gratis_km || 5);
+    const tarifPerKm = Number(pricingRules.tarif_per_km || 2500);
+    const transportFee = distance !== null && distance > jarakGratisKm
+        ? Math.round((distance - jarakGratisKm) * tarifPerKm)
+        : (distance === null ? null : 0);
+
+    return {
+        baseRate: Math.round(serviceBasePrice),   // baris "Tarif layanan"
+        workerRate: Math.round(workerBaseRate),   // pengali "Biaya tukang"
+        rating: rating,
+        ratingScore: rating === null ? null : rating * 0.25,
+        experience: experience,
+        ratingFee: ratingFee,
+        experienceFee: experienceFee,
+        experienceScore: experienceScore,
+        adjustedRate: adjustedRate,
+        workerScore: rating === null ? null : (rating * 0.25) + experienceScore,
+        urgency: urgency,
+        urgencyFactor: urgencyFactor,
+        urgencyFee: urgencyFee,
+        damage: damage,
+        damageFactor: damageFactor,
+        damageFee: damageFee,
+        laborTotal: laborTotal,
+        distance: distance,
+        jarakGratisKm: jarakGratisKm,
+        transportFee: transportFee,
+        total: transportFee === null ? null : laborTotal + transportFee
+    };
+}
 
     function updatePricingBreakdown() {
         const breakdown = document.getElementById('priceBreakdown');
@@ -752,7 +761,7 @@
             if (priceEl) {
                 priceEl.textContent = item.estimate.workerScore === null
                     ? `Tarif layanan ${formatRupiah(item.estimate.baseRate)}`
-                    : `Biaya tukang (${item.estimate.workerScore.toFixed(2)} × ${formatRupiah(item.estimate.baseRate)}) ${formatRupiah(item.estimate.adjustedRate)}`;
+                    : `Biaya tukang (${item.estimate.workerScore.toFixed(2)} × ${formatRupiah(item.estimate.workerRate)}) ${formatRupiah(item.estimate.adjustedRate)}`;
             }
         });
 
@@ -807,7 +816,8 @@
         document.getElementById('priceExperience').textContent = estimate ? estimate.experienceScore.toFixed(2) : '-';
         document.getElementById('priceWorkerFeeLabel').textContent = estimate?.workerScore === null
             ? 'Biaya layanan'
-            : `Biaya tukang (${estimate.workerScore.toFixed(2)} × ${formatRupiah(estimate.baseRate)})`;
+            // biaya tukang 
+            : `Biaya tukang (${estimate.workerScore.toFixed(2)} × ${formatRupiah(estimate.workerRate)})`;
         document.getElementById('priceWorkerFee').textContent = estimate ? formatRupiah(estimate.adjustedRate) : '-';
         document.getElementById('priceUrgencyLabel').textContent = `Tambahan urgensi (+${urgencyPercent}%)`;
         document.getElementById('priceUrgency').textContent = estimate ? `+ ${formatRupiah(estimate.urgencyFee)}` : '-';

@@ -414,6 +414,29 @@
                 </div>
             @endif
 
+            @php
+                // Penawaran termurah (daftar sudah diurutkan dari total_estimasi terendah di controller)
+                $offerTermurah = $workerOffers->first();
+
+                // Rincian biaya tukang per penawaran:
+                // skor rating = bintang x 0,25; skor pengalaman = tahun x 0,25 (minimal 0,25);
+                // biaya tukang = (skor rating + skor pengalaman) x tarif jasa dasar tukang.
+                $rincianTukang = function ($o) {
+                    $skorRating = (float) ($o->rating_snapshot ?? 0) * 0.25;
+                    $skorPengalaman = max(0.25, (float) ($o->pengalaman_snapshot ?? 0) * 0.25);
+                    $skorTotal = $skorRating + $skorPengalaman;
+                    $biayaTukang = (float) ($o->biaya_kualifikasi_snapshot ?? 0);
+
+                    return [
+                        'skor_rating' => $skorRating,
+                        'skor_pengalaman' => $skorPengalaman,
+                        'skor_total' => $skorTotal,
+                        'biaya_tukang' => $biayaTukang,
+                        'tarif_tukang' => $skorTotal > 0 ? $biayaTukang / $skorTotal : 0,
+                    ];
+                };
+            @endphp
+
             <!-- Ringkasan Informasi Request -->
             <div class="info-card">
                 <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:16px; margin-bottom:22px; border-bottom:1px solid #f1f5f9; padding-bottom:18px;">
@@ -540,30 +563,35 @@
                             </div>
                             <div style="background:#f8fafc; border:1.5px solid #e2e8f0; border-radius:12px; padding:14px 18px; font-size:0.88rem;">
                                 @if($booking->penawaran_dikirim_at)
+                                    @if($offerTermurah)
+                                        <div style="color:#64748b; font-size:0.8rem; margin-bottom:10px;">
+                                            Angka di bawah mengikuti penawaran termurah ({{ $offerTermurah->name }}). Tiap tukang dapat berbeda.
+                                        </div>
+                                    @endif
                                     <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
-                                        <span style="color:#64748b;">Estimasi awal jasa:</span>
-                                        <b style="color:#0f172a;">Rp {{ number_format($booking->harga_layanan ?? 0, 0, ',', '.') }}</b>
+                                        <span style="color:#64748b;">Estimasi jasa:</span>
+                                        <b style="color:#0f172a;">Rp {{ number_format($offerTermurah->biaya_jasa_snapshot ?? 0, 0, ',', '.') }}</b>
                                     </div>
                                     <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
-                                        <span style="color:#64748b;">Estimasi transportasi:</span>
-                                        <b style="color:#0f172a;">Rp {{ number_format($booking->biaya_jarak ?? 0, 0, ',', '.') }}</b>
+                                        <span style="color:#64748b;">Estimasi transportasi ({{ $booking->jarak_km ?? 0 }} km):</span>
+                                        <b style="color:#0f172a;">Rp {{ number_format($offerTermurah->biaya_transportasi ?? 0, 0, ',', '.') }}</b>
                                     </div>
                                     <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
-                                        <span style="color:#64748b;">Material dihitung per kandidat:</span>
+                                        <span style="color:#64748b;">Estimasi material / suku cadang:</span>
                                         <b style="color:#0f172a;">Rp {{ number_format($booking->biaya_material ?? 0, 0, ',', '.') }}</b>
                                     </div>
                                     <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
-                                        <span style="color:#64748b;">Biaya jarak kantor ({{ $booking->jarak_km ?? 0 }} km):</span>
-                                        <b style="color:#0f172a;">Rp {{ number_format($workerOffers->first()->biaya_transportasi ?? 0, 0, ',', '.') }}</b>
+                                        <span style="color:#64748b;">Total estimasi:</span>
+                                        <b style="color:#007bff;">Rp {{ number_format($offerTermurah->total_estimasi ?? 0, 0, ',', '.') }}</b>
                                     </div>
                                     <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
                                         <span style="color:#64748b;">Urgensi / Kompleksitas:</span>
                                         <b style="color:#0f172a;">{{ ucfirst($booking->urgensi) }} / {{ ucfirst($booking->kompleksitas) }}</b>
                                     </div>
-                                    @if(!empty($booking->estimasi_durasi_menit))
+                                    @if(!empty($booking->estimasi_durasi_menit) || !empty($offerTermurah->estimasi_durasi_menit))
                                         <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
                                             <span style="color:#64748b;">Durasi layanan sesuai booking:</span>
-                                            <b style="color:#0f172a;">{{ $booking->estimasi_durasi_menit ? $booking->estimasi_durasi_menit . ' menit' : '-' }}</b>
+                                            <b style="color:#0f172a;">{{ ($booking->estimasi_durasi_menit ?? $offerTermurah->estimasi_durasi_menit) . ' menit' }}</b>
                                         </div>
                                     @endif
                                     <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
@@ -571,7 +599,7 @@
                                         <b style="color:#0f172a;">{{ $booking->penawaran_keahlian ?? $booking->layanan }}</b>
                                     </div>
                                     <div style="padding-top:8px; border-top:1px dashed #cbd5e1; color:#0284c7; font-size:0.82rem; font-weight:600;">
-                                        <i class="fa-solid fa-info-circle"></i> Harga jasa + material bervariasi per tukang berdasarkan rating &amp; pengalaman.
+                                        <i class="fa-solid fa-info-circle"></i> Biaya tukang = (skor rating + skor pengalaman) &times; tarif jasa dasar tukang, sehingga bervariasi per tukang.
                                     </div>
                                 @else
                                     <div style="color:#64748b; font-size:0.88rem;">
@@ -583,13 +611,13 @@
                                     </div>
                                     @if($booking->biaya_rating_estimasi !== null || $booking->biaya_pengalaman_estimasi !== null)
                                         <div style="display:flex; justify-content:space-between; margin-top:8px;">
-                                            <span style="color:#64748b;">Penyesuaian rating / pengalaman:</span>
-                                            <b style="color:#0f172a;">+Rp {{ number_format($booking->biaya_rating_estimasi ?? 0, 0, ',', '.') }} / +Rp {{ number_format($booking->biaya_pengalaman_estimasi ?? 0, 0, ',', '.') }}</b>
+                                            <span style="color:#64748b;">Biaya rating / pengalaman:</span>
+                                            <b style="color:#0f172a;">Rp {{ number_format($booking->biaya_rating_estimasi ?? 0, 0, ',', '.') }} / Rp {{ number_format($booking->biaya_pengalaman_estimasi ?? 0, 0, ',', '.') }}</b>
                                         </div>
                                     @elseif($booking->biaya_kualifikasi_estimasi !== null)
                                         <div style="display:flex; justify-content:space-between; margin-top:8px;">
-                                            <span style="color:#64748b;">Penyesuaian rating &amp; pengalaman:</span>
-                                            <b style="color:#0f172a;">+Rp {{ number_format($booking->biaya_kualifikasi_estimasi, 0, ',', '.') }}</b>
+                                            <span style="color:#64748b;">Biaya tukang (rating &amp; pengalaman):</span>
+                                            <b style="color:#0f172a;">Rp {{ number_format($booking->biaya_kualifikasi_estimasi, 0, ',', '.') }}</b>
                                         </div>
                                     @endif
                                     @if((float) ($booking->biaya_additional_estimasi ?? 0) > 0)
@@ -604,7 +632,7 @@
                                     </div>
                                     <div style="display:flex; justify-content:space-between; margin-top:8px;">
                                         <span style="color:#64748b;">Subtotal jasa:</span>
-                                        <b style="color:#0f172a;">Rp {{ number_format($booking->harga_layanan ?? 0, 0, ',', '.') }}</b>
+                                        <b style="color:#0f172a;">Rp {{ number_format(($booking->harga_layanan ?? 0) + ($booking->biaya_urgensi_estimasi ?? 0) + ($booking->biaya_kerusakan_estimasi ?? 0), 0, ',', '.') }}</b>
                                     </div>
                                     <div style="display:flex; justify-content:space-between; margin-top:8px;">
                                         <span style="color:#64748b;">Estimasi transportasi ({{ $booking->jarak_km ?? 0 }} km):</span>
@@ -779,6 +807,7 @@
                             </h4>
                             <div style="display:grid; gap:12px;">
                                 @foreach($workerOffers as $offer)
+                                    @php $r = $rincianTukang($offer); @endphp
                                     <div class="worker-offer-card {{ (int) $booking->id_penawaran_terpilih === (int) $offer->id ? 'selected' : '' }}">
                                         <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap;">
                                             @if($offer->foto)
@@ -798,12 +827,8 @@
 
                                             <div style="font-size:0.86rem; color:#475569;">
                                                 <div>Tarif layanan: <b>Rp {{ number_format($offer->harga_dasar_snapshot ?? 0, 0, ',', '.') }}</b></div>
-                                                @if($offer->biaya_rating_snapshot !== null || $offer->biaya_pengalaman_snapshot !== null)
-                                                    <div style="font-size:0.8rem;">Skor rating: {{ number_format((float) $offer->rating_snapshot * 0.25, 2) }} · Skor pengalaman: {{ number_format((float) $offer->pengalaman_snapshot * 0.25, 2) }}</div>
-                                                    <div style="font-size:0.8rem;">Biaya tukang: <b>Rp {{ number_format($offer->biaya_kualifikasi_snapshot ?? 0, 0, ',', '.') }}</b></div>
-                                                @else
-                                                    <div style="font-size:0.8rem;">Penyesuaian rating &amp; pengalaman: +Rp {{ number_format($offer->biaya_kualifikasi_snapshot ?? 0, 0, ',', '.') }}</div>
-                                                @endif
+                                                <div style="font-size:0.8rem;">Skor rating: {{ number_format($r['skor_rating'], 2) }} · Skor pengalaman: {{ number_format($r['skor_pengalaman'], 2) }}</div>
+                                                <div style="font-size:0.8rem;">Biaya tukang ({{ number_format($r['skor_total'], 2) }} × Rp {{ number_format($r['tarif_tukang'], 0, ',', '.') }}): <b>Rp {{ number_format($r['biaya_tukang'], 0, ',', '.') }}</b></div>
                                                 <div style="font-size:0.8rem;">Urgensi: +Rp {{ number_format($offer->biaya_urgensi_snapshot ?? 0, 0, ',', '.') }} · Kerusakan: +Rp {{ number_format($offer->biaya_kerusakan_snapshot ?? 0, 0, ',', '.') }}</div>
                                                 <div style="font-size:0.8rem;">Jasa: Rp {{ number_format($offer->biaya_jasa_snapshot ?? 0, 0, ',', '.') }} · Material: Rp {{ number_format($offer->biaya_material_snapshot ?? 0, 0, ',', '.') }}</div>
                                                 @if((float) ($offer->biaya_additional_snapshot ?? 0) > 0)
@@ -852,6 +877,7 @@
                     </p>
 
                     @if($selectedOffer)
+                        @php $rs = $rincianTukang($selectedOffer); @endphp
                         <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap; padding:16px; border:1.5px solid #86efac; border-radius:14px; background:#ffffff; box-shadow:0 2px 8px rgba(0,0,0,0.02);">
                             @if($selectedOffer->foto)
                                 <img src="{{ asset('storage/' . $selectedOffer->foto) }}" alt="{{ $selectedOffer->name }}" onerror="this.onerror=null;this.src='{{ asset('images/userabu.png') }}';" style="width:52px; height:52px; object-fit:cover; border-radius:50%; border:2px solid #86efac;">
@@ -873,12 +899,8 @@
 
                             <div style="font-size:0.88rem; color:#475569;">
                                 <div>Tarif layanan: <b>Rp {{ number_format($selectedOffer->harga_dasar_snapshot ?? 0, 0, ',', '.') }}</b></div>
-                                @if($selectedOffer->biaya_rating_snapshot !== null || $selectedOffer->biaya_pengalaman_snapshot !== null)
-                                    <div style="font-size:0.8rem;">Skor rating: {{ number_format((float) $selectedOffer->rating_snapshot * 0.25, 2) }} · Skor pengalaman: {{ number_format((float) $selectedOffer->pengalaman_snapshot * 0.25, 2) }}</div>
-                                    <div style="font-size:0.8rem;">Biaya tukang: <b>Rp {{ number_format($selectedOffer->biaya_kualifikasi_snapshot ?? 0, 0, ',', '.') }}</b></div>
-                                @else
-                                    <div style="font-size:0.8rem;">Penyesuaian rating &amp; pengalaman: +Rp {{ number_format($selectedOffer->biaya_kualifikasi_snapshot ?? 0, 0, ',', '.') }}</div>
-                                @endif
+                                <div style="font-size:0.8rem;">Skor rating: {{ number_format($rs['skor_rating'], 2) }} · Skor pengalaman: {{ number_format($rs['skor_pengalaman'], 2) }}</div>
+                                <div style="font-size:0.8rem;">Biaya tukang ({{ number_format($rs['skor_total'], 2) }} × Rp {{ number_format($rs['tarif_tukang'], 0, ',', '.') }}): <b>Rp {{ number_format($rs['biaya_tukang'], 0, ',', '.') }}</b></div>
                                 <div style="font-size:0.8rem;">Urgensi: +Rp {{ number_format($selectedOffer->biaya_urgensi_snapshot ?? 0, 0, ',', '.') }} · Kerusakan: +Rp {{ number_format($selectedOffer->biaya_kerusakan_snapshot ?? 0, 0, ',', '.') }}</div>
                                 <div style="font-size:0.8rem;">Jasa: Rp {{ number_format($selectedOffer->biaya_jasa_snapshot ?? 0, 0, ',', '.') }} · Material: Rp {{ number_format($selectedOffer->biaya_material_snapshot ?? 0, 0, ',', '.') }}</div>
                                 @if((float) ($selectedOffer->biaya_additional_snapshot ?? 0) > 0)

@@ -176,7 +176,7 @@
                                 </div>
                                 <div style="margin-bottom:4px;">
                                     <i class="fa-solid fa-location-dot" style="color:#ef4444; margin-right:4px;"></i>
-                                    <strong>Pangkalan:</strong> Kantor Pusat TEKSIKA - SMKN 1 Gunung Putri
+                                    <strong>Pangkalan:</strong> Kantor Pusat TEKSIKA - Gunung Putri
                                 </div>
                                 <div style="margin-bottom:4px;">
                                     <i class="fa-solid fa-phone" style="color:#007bff; margin-right:4px;"></i>

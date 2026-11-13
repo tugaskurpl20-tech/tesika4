@@ -81,7 +81,9 @@ class QuoteApprovalWorkflowTest extends TestCase
         foreach ($offers as $offer) {
             $this->assertEquals($offer->biaya_jasa_material + $offer->biaya_transportasi + $offer->biaya_additional_snapshot, $offer->total_estimasi);
             $this->assertEquals($offer->biaya_jasa_snapshot + $offer->biaya_material_snapshot, $offer->biaya_jasa_material);
-            $expectedTarif = 150000;
+            
+            //set tarif tukang dari database yang dipanggil
+            $expectedTarif = (float) DB::table('workers')->where('id',$offer->id_worker)->value('tarif');
             $experiencePercent = (int) $offer->pengalaman_snapshot * 25;
             $ratingFee = round($expectedTarif * (float) $offer->rating_snapshot * 0.25);
             $experienceFee = round($expectedTarif * (int) $offer->pengalaman_snapshot * 0.25);

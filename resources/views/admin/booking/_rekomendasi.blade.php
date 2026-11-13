@@ -1,4 +1,11 @@
 <!-- Partial: resources/views/admin/booking/_rekomendasi.blade.php -->
+@php
+    // Jarak rute jalan kantor -> titik user (sama dengan yang dipakai untuk biaya transportasi).
+    // Jika belum tersimpan di booking, pakai jarak garis lurus dari tabel rekomendasi.
+    $jarakRute = (isset($booking->jarak_km) && (float) $booking->jarak_km > 0)
+        ? (float) $booking->jarak_km
+        : null;
+@endphp
 <div class="card-rekomendasi" style="background:#ffffff; border-radius:18px; border:1px solid #e2e8f0; padding:26px 28px; margin-top:24px; box-shadow:0 2px 12px rgba(15, 23, 42, 0.04); transition:all 0.2s ease;">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; margin-bottom:20px; border-bottom:1px solid #f1f5f9; padding-bottom:16px;">
         <div style="display:flex; align-items:center; gap:12px;">
@@ -57,7 +64,11 @@
                                 <div style="font-size:0.85rem; color:#64748b; margin-top:4px; display:flex; gap:14px; flex-wrap:wrap;">
                                     <span><i class="fa-solid fa-wrench" style="color:#007bff;"></i> <b>{{ $rek->skills }}</b></span>
                                     <span><i class="fa-solid fa-phone" style="color:#10b981;"></i> {{ $rek->phone ?? '-' }}</span>
-                                    <span><i class="fa-solid fa-map-pin" style="color:#ef4444;"></i> Jarak: <b>{{ $rek->jarak_km }} km</b></span>
+                                    <span title="Jarak rute jalan dari kantor ke titik pemesan">
+                                        <i class="fa-solid fa-map-pin" style="color:#ef4444;"></i>
+                                        Jarak rute:
+                                        <b>{{ number_format($jarakRute ?? (float) $rek->jarak_km, 2, ',', '.') }} km</b>
+                                    </span>
                                 </div>
                             </div>
                         </div>
