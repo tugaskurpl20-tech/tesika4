@@ -696,7 +696,9 @@
     // Urgensi & kerusakan dihitung dari tarif layanan
     const urgencyFee = Math.round(serviceBasePrice * (urgencyFactor - 1));
     const damageFee = Math.round(serviceBasePrice * (damageFactor - 1));
-    const laborTotal = adjustedRate + urgencyFee + damageFee;
+    // Subtotal jasa = tarif layanan + biaya tukang + urgensi + kerusakan tambahan
+    // Tanpa tukang (rating null) adjustedRate sudah berisi tarif layanan, jadi tidak ditambahkan lagi
+    const laborTotal = (rating === null ? 0 : Math.round(serviceBasePrice)) + adjustedRate + urgencyFee + damageFee;
 
     const distance = typeof window.currentRouteDistanceKm === 'number' && !window.currentRouteUnavailable
         ? window.currentRouteDistanceKm

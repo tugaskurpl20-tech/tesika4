@@ -322,7 +322,8 @@ class ServiceRequestController extends Controller
             routeDurationMinutes: $route['duration_minutes'],
             tingkatKerusakan: $validated['tingkat_kerusakan'],
             biayaAdditional: $workerRate['biaya_additional'],
-            tarifDasarPerhitungan: $workerRate['harga_dasar']
+            tarifDasarPerhitungan: $workerRate['harga_dasar'],
+            tambahkanTarifLayanan: $estimateWorker !== null
         );
         $biayaUrgensi = $pricing['biaya_urgensi'];
         $biayaKerusakan = $pricing['biaya_kerusakan'];

@@ -323,7 +323,8 @@ class PricingService
         string $tingkatKerusakan = 'ringan',
         float $biayaAdditional = 0.0,
         ?float $tarifDasarPerhitungan = null,
-        float $biayaMaterial = 0.0
+        float $biayaMaterial = 0.0,
+        bool $tambahkanTarifLayanan = true
     ): array {
         $rules = $this->getNormalizedRules();
         $step = $rules['pembulatan_harga'];
@@ -375,7 +376,11 @@ class PricingService
         $biayaUrgensi = $this->roundMoney($tarifDasarLayanan * max(0.0, $faktorUrgensi - 1), $step);
         $biayaKerusakan = $this->roundMoney($tarifDasarLayanan * max(0.0, $faktorKerusakan - 1), $step);
 
-        $subtotalJasa = $biayaJasaTukang + $biayaKerusakan + $biayaUrgensi;
+        // Subtotal jasa = tarif layanan + biaya tukang + tambahan urgensi + kerusakan tambahan.
+        // Tarif layanan hanya ditambahkan bila dikirim terpisah (tarifDasarPerhitungan) dan harga_layanan
+        // belum memuatnya (kasus tanpa tukang sudah memuat tarif layanan), agar tidak terhitung dua kali.
+        $tarifLayananSubtotal = ($tarifDasarPerhitungan !== null && $tambahkanTarifLayanan) ? $tarifDasarLayanan : 0.0;
+        $subtotalJasa = $tarifLayananSubtotal + $biayaJasaTukang + $biayaKerusakan + $biayaUrgensi;
         if ($rules['batas_harga_jasa_min'] > 0) {
             $subtotalJasa = max($rules['batas_harga_jasa_min'], $subtotalJasa);
         }
@@ -467,7 +472,8 @@ class PricingService
             tingkatKerusakan: $tingkatKerusakan,
             biayaAdditional: $biayaAdditional,
             tarifDasarPerhitungan: $workerRate['harga_dasar'],
-            biayaMaterial: $biayaMaterial
+            biayaMaterial: $biayaMaterial,
+            tambahkanTarifLayanan: $workerRating !== null
         );
 
         return [

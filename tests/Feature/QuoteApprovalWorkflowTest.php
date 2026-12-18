@@ -98,7 +98,7 @@ class QuoteApprovalWorkflowTest extends TestCase
             $this->assertEquals($qualificationFee, $offer->biaya_kualifikasi_snapshot);
             $this->assertEquals(0, $offer->biaya_urgensi_snapshot);
             $this->assertEquals(round($expectedTarif * 0.05), $offer->biaya_kerusakan_snapshot);
-            $this->assertEquals($adjustedTarif + $offer->biaya_urgensi_snapshot + $offer->biaya_kerusakan_snapshot, $offer->biaya_jasa_snapshot);
+            $this->assertEquals($offer->harga_dasar_snapshot + $adjustedTarif + $offer->biaya_urgensi_snapshot + $offer->biaya_kerusakan_snapshot, $offer->biaya_jasa_snapshot);
             $this->assertSame('ditawarkan', $offer->status);
         }
         $this->assertGreaterThan(1, $offers->pluck('biaya_jasa_material')->unique()->count());

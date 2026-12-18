@@ -253,7 +253,8 @@ class BookingController extends Controller
             $hargaDasar = (float) $pricing['harga_layanan'];
             $biayaUrgensi = $pricing['biaya_urgensi'];
             $biayaKerusakan = $pricing['biaya_kerusakan'];
-            $biayaJasa = round($hargaDasar + $biayaUrgensi + $biayaKerusakan);
+            // Subtotal jasa = tarif layanan + biaya tukang + urgensi + kerusakan tambahan
+            $biayaJasa = round((float) $pricing['tarif_dasar_layanan'] + $hargaDasar + $biayaUrgensi + $biayaKerusakan);
             $jasaMaterial = round($biayaJasa + $biayaMaterial);
             $biayaTransport = (float) $pricing['biaya_transportasi'];
             $offers[] = [

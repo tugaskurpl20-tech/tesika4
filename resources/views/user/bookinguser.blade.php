@@ -1561,7 +1561,7 @@
                   $detailRating = $detailOffer?->rating_snapshot ?? $request->rating_estimasi ?? $detailOfferWorker?->rating;
                   $detailExperience = $detailOffer?->pengalaman_snapshot ?? $request->pengalaman_estimasi ?? $detailOfferWorker?->pengalaman;
                   $detailAdditionalCharge = $detailOffer?->biaya_additional_snapshot ?? $request->biaya_additional_estimasi;
-                  $detailServiceCharge = $detailOffer?->biaya_jasa_snapshot ?? ($request->harga_layanan !== null ? (float) $request->harga_layanan + (float) ($request->biaya_urgensi_estimasi ?? 0) + (float) ($request->biaya_kerusakan_estimasi ?? 0) : null);
+                  $detailServiceCharge = $detailOffer?->biaya_jasa_snapshot ?? ($request->harga_layanan !== null ? (float) ($request->harga_dasar_estimasi ?? 0) + (float) $request->harga_layanan + (float) ($request->biaya_urgensi_estimasi ?? 0) + (float) ($request->biaya_kerusakan_estimasi ?? 0) : null);
                   $detailMaterialCharge = $detailOffer?->biaya_material_snapshot ?? 0;
                   $detailTransportCharge = $detailOffer?->biaya_transportasi ?? $request->biaya_jarak;
                   $detailPriceTotal = $detailOffer?->total_estimasi ?? $request->estimasi_total;
